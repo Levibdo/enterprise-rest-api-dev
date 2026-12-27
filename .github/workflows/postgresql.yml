@@ -1,0 +1,22 @@
+name: Integração PostgreSQL 16
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: CHECK_API_PORT=1 bash tests/integration.sh
+      - name: Confirmar limpeza após falha deliberada
+        run: |
+          status=0
+          CHECK_CLEANUP_FAILURE=1 bash tests/integration.sh | tee "$RUNNER_TEMP/cleanup.log" || status=${PIPESTATUS[0]}
+          test "$status" = 42
+          grep -q 'Projeto de teste sem redes ou contêineres residuais' "$RUNNER_TEMP/cleanup.log"
+        shell: bash

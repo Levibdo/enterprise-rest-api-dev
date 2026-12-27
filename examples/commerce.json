@@ -1,0 +1,51 @@
+{
+  "users": [
+    {"id": 1, "username": "admin_demo", "role": "admin", "active": true},
+    {"id": 2, "username": "seller_demo", "role": "seller", "active": true},
+    {"id": 3, "username": "reader_demo", "role": "consultant", "active": true}
+  ],
+  "customers": [
+    {"id": 1, "code": "C001", "name": "Cliente Lua", "active": true},
+    {"id": 2, "code": "C002", "name": "Cliente Sol", "active": false}
+  ],
+  "products": [
+    {"id": 1, "sku": "P001", "name": "Caderno Nuvem", "price": "10.25", "active": true},
+    {"id": 2, "sku": "P002", "name": "Caneta Mar", "price": "2.40", "active": true},
+    {"id": 3, "sku": "P003", "name": "Brinde Lua", "price": "0.00", "active": true},
+    {"id": 4, "sku": "P004", "name": "Estojo Sol", "price": "4.00", "active": false}
+  ],
+  "sale": {
+    "user_id": 2,
+    "idempotency_key": "demo-order-001",
+    "body": {
+      "customer_id": 1,
+      "items": [
+        {"product_id": 1, "quantity": 2},
+        {"product_id": 2, "quantity": 3},
+        {"product_id": 3, "quantity": 1}
+      ]
+    },
+    "expected": {
+      "status": "confirmed",
+      "items": [
+        {"product_id": 1, "quantity": 2, "unit_price": "10.25", "subtotal": "20.50"},
+        {"product_id": 2, "quantity": 3, "unit_price": "2.40", "subtotal": "7.20"},
+        {"product_id": 3, "quantity": 1, "unit_price": "0.00", "subtotal": "0.00"}
+      ],
+      "total": "27.70"
+    }
+  },
+  "price_change": {"product_id": 1, "price": "12.00", "new_order_key": "demo-order-002", "new_total": "31.20"},
+  "cases": [
+    {"change": "replay", "http": 200},
+    {"change": "same_key_different_quantity", "quantity": 1, "http": 409},
+    {"change": "inactive_customer", "customer_id": 2, "http": 409},
+    {"change": "inactive_product", "product_id": 4, "http": 409},
+    {"change": "unknown_product", "product_id": 99, "http": 404},
+    {"change": "zero_quantity", "quantity": 0, "http": 422},
+    {"change": "duplicate_product", "product_id": 2, "http": 422},
+    {"change": "client_total", "total": "0.01", "http": 422},
+    {"change": "duplicate_sku", "sku": "P001", "http": 409},
+    {"change": "excess_scale", "price": "1.005", "http": 422}
+  ]
+}

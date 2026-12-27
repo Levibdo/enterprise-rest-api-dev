@@ -1,0 +1,16 @@
+**
+!app/
+!app/*.py
+!alembic.ini
+!migrations/
+!migrations/env.py
+!migrations/versions/
+!migrations/versions/*.py
+!requirements.txt
+!requirements-dev.txt
+!tests/
+!tests/*.py
+!examples/
+!examples/commerce.json
+**/__pycache__/
+**/*.pyc

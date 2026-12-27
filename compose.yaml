@@ -1,0 +1,84 @@
+name: enterprise-rest-api-dev
+
+x-python: &python
+  build:
+    context: .
+    target: api
+  depends_on:
+    db:
+      condition: service_healthy
+  networks: [backend]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-app: &app
+  JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+  DB_USER: commerce_app
+  DB_NAME: ${DB_NAME:-commerce}
+  DB_PASSWORD: ${API_DB_PASSWORD:?Defina API_DB_PASSWORD}
+
+services:
+  db:
+    image: postgres:16.16-alpine
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: ${DB_NAME:-commerce}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Defina API_DB_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-role.sql:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U postgres -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    <<: *python
+    profiles: [manual]
+    environment:
+      DB_NAME: ${DB_NAME:-commerce}
+      DB_USER: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+    entrypoint: ["alembic"]
+    command: ["upgrade", "head"]
+
+  api:
+    <<: *python
+    environment: *app
+    networks: [backend, web]
+    read_only: true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import http.client;
+          c = http.client.HTTPConnection("127.0.0.1", 8001, timeout=3);
+          c.request("GET", "/openapi.json");
+          exit(0 if c.getresponse().status == 200 else 1)
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 5s
+    ports: ["127.0.0.1:8001:8001"]
+
+  tests:
+    <<: *python
+    profiles: [manual]
+    build:
+      context: .
+      target: tests
+    environment:
+      <<: *app
+      API_ENV: test
+
+networks:
+  backend:
+    internal: true
+  web: {}
+volumes:
+  data: {}
